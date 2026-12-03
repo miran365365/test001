@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>구름 강아지와 무지개 단어 여행 - 누가 더 많이 맞추나!</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 구글 폰트: 주아체 & 가람체 느낌의 가독성 좋은 둥근 폰트 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Jua&family=Nanum+Pen+Script&display=swap" rel="stylesheet">
+  <!-- FontAwesome 아이콘 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Confetti.js (폭죽/반짝이 효과) -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Jua', cursive, sans-serif;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* 몽글몽글 구름 떠다니는 배경 효과 */
+    .cloud-bg-pattern {
+      background: radial-gradient(circle at 10% 20%, rgba(255, 255, 255, 0.9) 0%, transparent 20%),
+                  radial-gradient(circle at 85% 15%, rgba(255, 255, 255, 0.8) 0%, transparent 25%),
+                  radial-gradient(circle at 50% 80%, rgba(255, 255, 255, 0.7) 0%, transparent 30%),
+                  linear-gradient(180deg, #E0F2FE 0%, #BAE6FD 35%, #FCE7F3 75%, #FDF2F8 100%);
+    }
+
+    /* 화면 살짝 통통 흔들림 (오답 시 귀여운 흔들림) */
+    @keyframes cuteWobble {
+      0%, 100% { transform: rotate(0deg) scale(1); }
+      20% { transform: rotate(-3deg) scale(0.99); }
+      40% { transform: rotate(3deg) scale(1.01); }
+      60% { transform: rotate(-2deg); }
+      80% { transform: rotate(1deg); }
+    }
+    .shake-screen {
+      animation: cuteWobble 0.4s ease-in-out both;
+    }
+
+    /* 통통 튀는 애니메이션 */
+    @keyframes bouncyFloat {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-8px) rotate(2deg); }
+    }
+    .float-bouncy {
+      animation: bouncyFloat 2.2s ease-in-out infinite;
+    }
+
+    /* 피버 타임(마지막 15초) 무지개 반짝이 테두리 */
+    @keyframes pastelRainbowGlow {
+      0% { box-shadow: inset 0 0 35px #F472B6, 0 0 25px #FCD34D; }
+      50% { box-shadow: inset 0 0 45px #38BDF8, 0 0 35px #C084FC; }
+      100% { box-shadow: inset 0 0 35px #F472B6, 0 0 25px #FCD34D; }
+    }
+    .fever-active {
+      animation: pastelRainbowGlow 0.9s infinite alternate ease-in-out;
+      border: 4px solid #F472B6 !important;
+    }
+
+    /* 드래그 중인 귀여운 고스트 카드 */
+    .dragging-ghost {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0.95;
+      transform: translate(-50%, -50%) scale(1.1);
+      box-shadow: 0 15px 30px rgba(186, 230, 253, 0.8), 0 0 20px rgba(244, 114, 182, 0.4);
+      filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.9));
+    }
+
+    /* 정답 타겟 올렸을 때 강조 */
+    .drop-active {
+      transform: scale(1.06);
+      border-color: #38BDF8 !important;
+      background-color: #E0F2FE !important;
+      box-shadow: 0 0 25px rgba(56, 189, 248, 0.5) !important;
+    }
+
+    /* 거울 모드 비디오 */
+    .mirror-video {
+      transform: scaleX(-1);
+    }
+  </style>
+</head>
+<body id="gameBody" class="cloud-bg-pattern min-h-screen text-slate-700 flex flex-col justify-between overflow-x-hidden relative transition-all duration-500">
+
+  <!-- ==========================================
+       [1] 상단 데이터셋 (선생님/부모님용 단어 목록)
+       ========================================== -->
+  <script>
+    /**
+     * [단어 데이터셋] SR 1점대 영유아·초등 기초 필수 단어 24개
+     * 이모지와 힌트도 밝고 예쁜 단어들로 구성되어 있어 언제든 수정 가능합니다.
+     */
+    const WORD_DATASET = [
+      { id: 1,  en: "sun",    ko: "태양 (해)",   emoji: "☀️", hint: "방긋 웃는 따뜻한 햇님" },
+      { id: 2,  en: "moon",   ko: "달",         emoji: "🌙", hint: "밤하늘의 노란 초승달" },
+      { id: 3,  en: "star",   ko: "별",         emoji: "⭐", hint: "반짝반짝 빛나는 별님" },
+      { id: 4,  en: "cloud",  ko: "구름",       emoji: "☁️", hint: "하늘에 둥실둥실 솜사탕 구름" },
+      { id: 5,  en: "sky",    ko: "하늘",       emoji: "🌈", hint: "파랗고 맑은 예쁜 하늘" },
+      { id: 6,  en: "dog",    ko: "강아지",     emoji: "🐶", hint: "귀를 쫑긋 귀여운 멍멍이" },
+      { id: 7,  en: "cat",    ko: "고양이",     emoji: "🐱", hint: "야옹~ 리본 단 아기 고양이" },
+      { id: 8,  en: "rabbit", ko: "토끼",       emoji: "🐰", hint: "깡충깡충 솜꼬리 아기토끼" },
+      { id: 9,  en: "bear",   ko: "곰인형",     emoji: "🧸", hint: "포근포근 안아주는 곰돌이" },
+      { id: 10, en: "flower", ko: "꽃",         emoji: "🌸", hint: "달콤한 향기 나는 분홍 꽃" },
+      { id: 11, en: "apple",  ko: "사과",       emoji: "🍎", hint: "아삭아삭 달콤한 빨간 사과" },
+      { id: 12, en: "milk",   ko: "우유",       emoji: "🥛", hint: "고소하고 하얀 꿀꺽 우유" },
+      { id: 13, en: "cake",   ko: "케이크",     emoji: "🍰", hint: "딸기가 쏙 얹어진 컵케이크" },
+      { id: 14, en: "bread",  ko: "빵",         emoji: "🍞", hint: "따끈따끈 노릇한 빵" },
+      { id: 15, en: "candy",  ko: "사탕",       emoji: "🍭", hint: "알록달록 달콤한 롤리팝" },
+      { id: 16, en: "book",   ko: "책",         emoji: "📖", hint: "재미난 그림이 가득한 동화책" },
+      { id: 17, en: "toy",    ko: "장난감",     emoji: "🪀", hint: "신나게 갖고 노는 장난감" },
+      { id: 18, en: "music",  ko: "음악",       emoji: "🎵", hint: "랄랄라 즐거운 멜로디" },
+      { id: 19, en: "baby",   ko: "아기",       emoji: "🍼", hint: "새근새근 잠자는 천사 아기" },
+      { id: 20, en: "heart",  ko: "하트",       emoji: "💖", hint: "두근두근 사랑의 하트" },
+      { id: 21, en: "bird",   ko: "새",         emoji: "🕊️", hint: "하늘을 훨훨 나는 파랑새" },
+      { id: 22, en: "fish",   ko: "물고기",     emoji: "🐠", hint: "퐁당퐁당 예쁜 물고기" },
+      { id: 23, en: "tree",   ko: "나무",       emoji: "🌲", hint: "초록빛 시원한 큰 나무" },
+      { id: 24, en: "rain",   ko: "비 (무지개)", emoji: "🌦️", hint: "촉촉한 단비와 무지개" }
+    ];
+  </script>
+
+  <!-- 웹캠 (옵션) - 밝은 파스텔 화면에 어울리게 반투명 처리 -->
+  <video id="webcamVideo" class="mirror-video fixed inset-0 w-full h-full object-cover z-0 opacity-25 pointer-events-none hidden" autoplay playsinline muted></video>
+
+  <!-- ==========================================
+       [2] 상단 헤더 & 파스텔 무지개 대시보드
+       ========================================== -->
+  <header class="relative z-20 w-full px-3 sm:px-6 pt-3 pb-2 max-w-5xl mx-auto flex flex-col gap-2">
+    <!-- 상단 바 -->
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <!-- 몽글몽글 시나모롤 감성 로고 -->
+      <div class="flex items-center gap-2.5">
+        <div class="bg-white/90 border-3 border-sky-300 w-11 h-11 sm:w-13 sm:h-13 rounded-3xl flex items-center justify-center shadow-[0_6px_18px_rgba(56,189,248,0.35)] text-2xl sm:text-3xl float-bouncy">
+          ☁️
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-xl sm:text-2xl font-black text-sky-600 drop-shadow-[0_1px_2px_rgba(255,255,255,0.9)]">
+              구름 강아지의 무지개 단어 여행
+            </h1>
+            <span class="text-lg">✨</span>
+          </div>
+          <span id="feverBadge" class="hidden text-xs sm:text-sm font-black text-pink-600 bg-pink-100/90 px-3 py-0.5 rounded-full border-2 border-pink-300 animate-pulse">
+            💖 골든벨 피버 타임! 점수 2배 팡팡!
+          </span>
+        </div>
+      </div>
+
+      <!-- 우측 상단 실시간 확인창 (파스텔 톤) -->
+      <div class="flex items-center gap-1.5 sm:gap-2 bg-white/85 backdrop-blur-md px-3.5 py-1.5 rounded-3xl border-2 border-sky-200 shadow-md">
+        <!-- 1분 타이머 -->
+        <div class="flex items-center gap-1 px-3 py-1 bg-sky-50 rounded-2xl text-sky-600 font-black text-base sm:text-lg border border-sky-200" title="남은 시간">
+          <i class="fa-solid fa-stopwatch text-sky-400"></i>
+          <span id="timerDisplay">01:00</span>
+        </div>
+
+        <!-- 정답 (O) -->
+        <div class="flex items-center gap-1 px-2.5 py-1 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-600 font-black text-sm sm:text-base">
+          <span class="text-emerald-500">⭕</span>
+          <span id="correctCounter">0</span>
+        </div>
+
+        <!-- 오답 (X) -->
+        <div class="flex items-center gap-1 px-2.5 py-1 bg-pink-50 border border-pink-200 rounded-2xl text-pink-500 font-black text-sm sm:text-base">
+          <span class="text-pink-400">❌</span>
+          <span id="wrongCounter">0</span>
+        </div>
+
+        <!-- 콤보 -->
+        <div id="comboBadge" class="hidden sm:flex items-center gap-1 px-2.5 py-1 bg-purple-50 border border-purple-200 rounded-2xl text-purple-600 font-black text-sm">
+          <span>💖</span>
+          <span id="comboCounter">0연속</span>
+        </div>
+
+        <!-- 점수 -->
+        <div class="flex items-center gap-1 px-3 py-1 bg-amber-50 border border-amber-200 rounded-2xl text-amber-500 font-black text-base sm:text-lg">
+          <i class="fa-solid fa-star text-amber-400"></i>
+          <span id="scoreDisplay">0점</span>
+        </div>
+
+        <!-- 웹캠 토글 -->
+        <button id="camToggleBtn" onclick="toggleWebcam()" class="p-2 sm:px-3 bg-sky-100 hover:bg-sky-200 text-sky-700 rounded-2xl text-xs sm:text-sm font-black flex items-center gap-1 transition shadow-sm border border-sky-200">
+          <i class="fa-solid fa-video-slash" id="camIcon"></i>
+          <span class="hidden md:inline" id="camText">카메라</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 무지개 구름길 탐험 게이지 바 (Progress) -->
+    <div class="w-full bg-white/90 rounded-3xl p-2.5 border-2 border-sky-200 shadow-sm flex flex-col gap-1">
+      <div class="flex justify-between items-center text-xs text-sky-600 font-black px-1.5">
+        <span>☁️ 몽글 구름 언덕 출발</span>
+        <span id="progressText" class="text-pink-500 font-black">무지개 별 성까지 0 / 12 단어 도착</span>
+        <span>🏰 무지개 별 성 ⭐</span>
+      </div>
+      <div class="relative w-full h-5 sm:h-6 bg-sky-100 rounded-full overflow-visible border-2 border-white shadow-inner">
+        <!-- 파스텔 그라데이션 게이지 바 -->
+        <div id="missionGauge" class="h-full bg-gradient-to-r from-sky-300 via-pink-300 to-amber-300 rounded-full transition-all duration-500" style="width: 0%;"></div>
+        <!-- 귀를 펄럭이며 날아가는 솜구름 강아지 캐릭터 -->
+        <div id="rocketMarker" class="absolute top-1/2 -translate-y-1/2 -ml-3 text-xl sm:text-2xl transition-all duration-500" style="left: 0%;">
+          🐶✨
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==========================================
+       [3] 메인 게임 컨텐츠 영역
+       ========================================== -->
+  <main class="relative z-20 flex-1 flex flex-col justify-center items-center px-4 py-2 w-full max-w-4xl mx-auto">
+
+    <!-- [1. 시작 대기 화면] -->
+    <div id="startScreen" class="w-full max-w-lg bg-white/95 backdrop-blur-md rounded-3xl p-7 sm:p-9 shadow-[0_15px_35px_rgba(186,230,253,0.7)] border-4 border-sky-200 text-center animate-pop">
+      <div class="text-6xl sm:text-7xl mb-2 float-bouncy">☁️ 🐶 🌈</div>
+      <h2 class="text-2xl sm:text-4xl font-black text-sky-600 mb-1">무지개 단어 여행 출발!</h2>
+      <p class="text-sm sm:text-lg text-slate-500 mb-4 font-bold leading-relaxed">
+        영어 솜사탕 카드를 잡아서<br>
+        <span class="text-pink-500 font-black">알맞은 예쁜 한글 구름 상자</span>에 쏙 넣어주세요!
+      </p>
+
+      <div class="grid grid-cols-2 gap-2 text-left text-xs sm:text-sm text-sky-800 bg-sky-50/90 p-4 rounded-2xl border-2 border-sky-100 mb-5 font-bold">
+        <div>⏱️ <strong>여행 시간:</strong> 1분 (60초)</div>
+        <div>💖 <strong>피버 타임:</strong> 마지막 15초 2배!</div>
+        <div>🎀 <strong>연속 콤보:</strong> 반짝이 하트 팡팡!</div>
+        <div>👑 <strong>보상:</strong> 귀여운 동물 칭호 수여</div>
+      </div>
+
+      <button onclick="startGame()" class="w-full py-4 bg-gradient-to-r from-sky-400 via-pink-300 to-sky-400 hover:brightness-105 active:scale-95 text-white font-black text-xl sm:text-2xl rounded-3xl shadow-[0_8px_20px_rgba(56,189,248,0.5)] transition border-b-4 border-sky-500 flex items-center justify-center gap-2">
+        <span>✨ 1분 챌린지 시작하기!</span>
+      </button>
+    </div>
+
+    <!-- [2. 플레이 화면] -->
+    <div id="gamePlayArea" class="w-full flex flex-col items-center gap-3 sm:gap-5 hidden">
+      <!-- 드래그할 영어 단어 카드 (솜사탕 파스텔 카드) -->
+      <div class="w-full max-w-sm flex flex-col items-center">
+        <div class="text-xs sm:text-sm font-black text-sky-600 bg-white/90 border-2 border-sky-200 px-4 py-1.5 rounded-full shadow-sm mb-2 flex items-center gap-1.5">
+          <span class="animate-bounce">👉</span> 카드를 잡고 맞는 한글 구름으로 쏙!
+        </div>
+
+        <div id="sourceCard" 
+             class="w-full bg-gradient-to-b from-white via-sky-50 to-pink-50 text-slate-700 rounded-3xl p-5 sm:p-6 shadow-[0_12px_28px_rgba(186,230,253,0.8)] border-4 border-sky-300 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing transform transition active:scale-105">
+          <div id="sourceEmoji" class="text-6xl sm:text-7xl mb-1 filter drop-shadow">⭐</div>
+          <div id="sourceEnglish" class="text-4xl sm:text-5xl font-black tracking-wider uppercase text-sky-500 drop-shadow-sm">STAR</div>
+          <div class="mt-2 text-xs sm:text-sm text-sky-600 bg-sky-100/90 px-3.5 py-1 rounded-full flex items-center gap-1.5 font-bold">
+            <i class="fa-solid fa-volume-high text-pink-400"></i> 손가락이나 마우스로 끌어보세요
+          </div>
+        </div>
+      </div>
+
+      <!-- 4개 한글 보기 상자 (예쁜 파스텔 구름 모양) -->
+      <div class="w-full max-w-2xl">
+        <div class="grid grid-cols-2 gap-3 sm:gap-4" id="targetOptionsGrid">
+          <!-- JS 렌더링 -->
+        </div>
+      </div>
+    </div>
+
+    <!-- [3. 게임 결과 & 보상 화면] -->
+    <div id="resultScreen" class="w-full max-w-xl bg-white/95 backdrop-blur-md rounded-3xl p-6 sm:p-8 shadow-2xl border-4 border-pink-200 text-center hidden animate-pop">
+      <!-- 동물 등급 배지 -->
+      <div id="animalRankBadge" class="inline-block p-4 bg-gradient-to-b from-sky-50 to-pink-50 rounded-3xl border-3 border-pink-300 mb-3 shadow-md">
+        <div id="animalRankIcon" class="text-6xl sm:text-7xl mb-1">🐶</div>
+        <div id="animalRankTitle" class="text-2xl sm:text-3xl font-black text-pink-500">퐁퐁 구름 강아지</div>
+        <div id="animalRankDesc" class="text-xs sm:text-sm text-sky-600 mt-0.5 font-bold">하늘을 훨훨 날아 멋지게 완주했어요!</div>
+      </div>
+
+      <!-- 최종 점수 요약 -->
+      <div class="grid grid-cols-3 gap-2 bg-sky-50/80 rounded-2xl p-3 mb-3 border-2 border-sky-100">
+        <div>
+          <span class="text-xs text-sky-600 font-bold block">최종 점수</span>
+          <span id="finalScore" class="text-2xl sm:text-3xl font-black text-pink-500">0점</span>
+        </div>
+        <div>
+          <span class="text-xs text-emerald-600 font-bold block">맞힌 개수</span>
+          <span id="finalCorrect" class="text-2xl sm:text-3xl font-black text-emerald-500">0개</span>
+        </div>
+        <div>
+          <span class="text-xs text-rose-500 font-bold block">틀린 개수</span>
+          <span id="finalWrong" class="text-2xl sm:text-3xl font-black text-rose-400">0개</span>
+        </div>
+      </div>
+
+      <!-- 틀린 단어 목록 -->
+      <div class="text-left mb-4">
+        <div class="flex items-center justify-between mb-1.5 px-1">
+          <span class="font-black text-sm sm:text-base text-slate-700">🌸 다시 복습할 헷갈린 단어</span>
+          <span id="wrongCountBadge" class="text-xs px-2.5 py-0.5 bg-pink-100 text-pink-600 rounded-full font-black border border-pink-200">0개</span>
+        </div>
+        <div id="wrongWordsListContainer" class="max-h-36 overflow-y-auto space-y-1.5 p-2.5 bg-white rounded-2xl border-2 border-sky-100 shadow-inner">
+          <!-- JS 렌더링 -->
+        </div>
+      </div>
+
+      <!-- 하단 액션 버튼들 -->
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <button id="reviewModeBtn" onclick="openReviewModal()" class="flex-1 py-3 bg-sky-400 hover:bg-sky-500 text-white font-black text-base sm:text-lg rounded-2xl shadow-md active:scale-95 transition flex items-center justify-center gap-1.5 border-b-4 border-sky-600">
+          <i class="fa-solid fa-graduation-cap"></i> 틀린 단어 다시 보기 (복습)
+        </button>
+        <button onclick="startGame()" class="flex-1 py-3 bg-pink-400 hover:bg-pink-500 text-white font-black text-base sm:text-lg rounded-2xl shadow-md active:scale-95 transition flex items-center justify-center gap-1.5 border-b-4 border-pink-600">
+          <i class="fa-solid fa-rotate-right"></i> 다시 하기!
+        </button>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ==========================================
+       [4] 게임 피드백 및 귀여운 리액션 오버레이
+       ========================================== -->
+  <!-- 콤보 축하 팝업 -->
+  <div id="comboPopup" class="fixed top-20 left-1/2 -translate-x-1/2 pointer-events-none z-50 hidden">
+    <div class="bg-gradient-to-r from-sky-400 via-pink-400 to-amber-300 text-white px-6 py-2.5 rounded-full shadow-[0_8px_25px_rgba(244,114,182,0.6)] border-3 border-white flex items-center gap-2 animate-pop">
+      <span class="text-2xl">💖</span>
+      <span id="comboPopupText" class="text-xl sm:text-2xl font-black tracking-wide drop-shadow">3연속 정답! 솜사탕 콤보!</span>
+      <span class="text-2xl">✨</span>
+    </div>
+  </div>
+
+  <!-- 오답 귀여운 땡! 리액션 (무섭지 않고 코믹한 구름 강아지) -->
+  <div id="wrongReactionOverlay" class="fixed inset-0 pointer-events-none z-50 flex items-center justify-center hidden">
+    <div class="bg-white/95 text-slate-700 px-7 py-6 rounded-3xl shadow-2xl border-4 border-pink-300 flex flex-col items-center gap-1.5 animate-pop text-center max-w-xs mx-4">
+      <div class="text-6xl animate-bounce">🐶💧</div>
+      <div class="text-3xl font-black text-pink-500">땡! 아이쿠~</div>
+      <div id="wrongFunnyReaction" class="text-sm font-bold text-slate-500">"구름에 콩! 부딪혔어요~"</div>
+      <div id="wrongAnswerReveal" class="mt-2 text-xs bg-pink-50 border border-pink-200 px-3 py-1 rounded-full text-pink-600 font-bold"></div>
+    </div>
+  </div>
+
+  <!-- 정답 딩동댕 팝업 -->
+  <div id="correctReactionOverlay" class="fixed inset-0 pointer-events-none z-50 flex items-center justify-center hidden">
+    <div class="bg-white/95 text-sky-600 px-7 py-5 rounded-3xl shadow-2xl border-4 border-sky-300 flex flex-col items-center gap-1 animate-pop">
+      <div class="text-5xl">⭕ ✨</div>
+      <div class="text-3xl font-black text-pink-500">딩동댕! 정답!</div>
+      <div id="scoreGainBadge" class="text-sm font-black text-sky-500">+10점 획득! 🌟</div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       [5] 틀린 단어 복습용 파스텔 플래시카드 모달
+       ========================================== -->
+  <div id="reviewModal" class="fixed inset-0 bg-sky-950/40 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border-4 border-sky-200 flex flex-col items-center animate-pop relative">
+      <button onclick="closeReviewModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 text-xl w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <div class="text-pink-500 text-xs font-black mb-1 flex items-center gap-1">
+        <span>☁️</span> 몽글몽글 단어 공부방
+      </div>
+      <h3 class="text-xl font-black text-slate-700 mb-3">단어 뜻을 다시 읽어봐요</h3>
+
+      <!-- 플래시 카드 본체 -->
+      <div class="w-full aspect-[4/3] bg-gradient-to-b from-sky-50 via-white to-pink-50 rounded-3xl border-3 border-dashed border-sky-300 flex flex-col items-center justify-center p-5 text-center shadow-inner relative">
+        <span id="cardCounter" class="absolute top-3 left-4 text-xs font-bold text-sky-500">1 / 5</span>
+        <div id="reviewCardEmoji" class="text-6xl mb-1 filter drop-shadow">🍎</div>
+        <div id="reviewCardEn" class="text-4xl font-black text-sky-500 tracking-wider uppercase">apple</div>
+        <div id="reviewCardKo" class="text-2xl font-black text-pink-500 mt-1">사과</div>
+        <div id="reviewCardHint" class="text-xs text-slate-500 mt-1 font-semibold">달콤하고 맛있는 사과</div>
+      </div>
+
+      <!-- 플래시 카드 컨트롤러 -->
+      <div class="flex items-center justify-between w-full mt-4 gap-2">
+        <button onclick="prevReviewCard()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-black rounded-2xl transition text-sm">
+          <i class="fa-solid fa-chevron-left mr-1"></i> 이전
+        </button>
+        <button onclick="speakCurrentReviewWord()" class="px-4 py-2.5 bg-amber-300 hover:bg-amber-400 text-slate-800 font-black rounded-2xl shadow-sm transition flex items-center gap-1.5 text-sm">
+          <i class="fa-solid fa-volume-high text-pink-500"></i> 발음 듣기
+        </button>
+        <button onclick="nextReviewCard()" class="px-4 py-2.5 bg-sky-400 hover:bg-sky-500 text-white font-black rounded-2xl transition text-sm">
+          다음 <i class="fa-solid fa-chevron-right ml-1"></i>
+        </button>
+      </div>
+
+      <button onclick="closeReviewModal()" class="w-full mt-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-2xl text-sm">
+        다 외웠어요! 닫기
+      </button>
+    </div>
+  </div>
+
+  <footer class="relative z-20 w-full text-center py-2 text-xs text-sky-500 font-bold opacity-80">
+    ☁️ 구름 강아지와 무지개 단어 여행 | 누가 더 많이 맞추나!
+  </footer>
+
+  <!-- ==========================================
+       [6] 사운드 & 게임 엔진 스크립트
+       ========================================== -->
+  <script>
+    // 상태 변수
+    let currentWord = null;
+    let currentOptions = [];
+    let correctCount = 0;
+    let wrongCount = 0;
+    let score = 0;
+    let combo = 0;
+    let maxCombo = 0;
+    let timeLeft = 60; // 1분 (60초)
+    let isFeverTime = false;
+    let timerInterval = null;
+    let isGameRunning = false;
+    let wrongWordHistory = [];
+    let availableWordsPool = [];
+    let isWebcamOn = false;
+    let webcamStream = null;
+
+    // 플래시카드 인덱스
+    let reviewCardIndex = 0;
+
+    // 드래그 앤 드롭
+    let isDragging = false;
+    let ghostElement = null;
+    let activeDropTarget = null;
+
+    // DOM 캐싱
+    const gameBody = document.getElementById('gameBody');
+    const startScreen = document.getElementById('startScreen');
+    const gamePlayArea = document.getElementById('gamePlayArea');
+    const resultScreen = document.getElementById('resultScreen');
+    const timerDisplay = document.getElementById('timerDisplay');
+    const correctCounter = document.getElementById('correctCounter');
+    const wrongCounter = document.getElementById('wrongCounter');
+    const comboCounter = document.getElementById('comboCounter');
+    const comboBadge = document.getElementById('comboBadge');
+    const scoreDisplay = document.getElementById('scoreDisplay');
+    const feverBadge = document.getElementById('feverBadge');
+    const missionGauge = document.getElementById('missionGauge');
+    const rocketMarker = document.getElementById('rocketMarker');
+    const progressText = document.getElementById('progressText');
+    const sourceCard = document.getElementById('sourceCard');
+    const sourceEnglish = document.getElementById('sourceEnglish');
+    const sourceEmoji = document.getElementById('sourceEmoji');
+    const targetOptionsGrid = document.getElementById('targetOptionsGrid');
+
+    // 리액션 오버레이 캐싱
+    const correctReactionOverlay = document.getElementById('correctReactionOverlay');
+    const wrongReactionOverlay = document.getElementById('wrongReactionOverlay');
+    const wrongFunnyReaction = document.getElementById('wrongFunnyReaction');
+    const wrongAnswerReveal = document.getElementById('wrongAnswerReveal');
+    const scoreGainBadge = document.getElementById('scoreGainBadge');
+    const comboPopup = document.getElementById('comboPopup');
+    const comboPopupText = document.getElementById('comboPopupText');
+
+    // 귀여운 오답 멘트 목록
+    const FUNNY_WRONG_QUOTES = [
+      "솜사탕 구름에 콩! 부딪혔어요~ 💦",
+      "바람이 슝 불어서 카드가 날아갔대요! 🍃",
+      "괜찮아요! 다음 구름에서 맞출 수 있어요! 🌸",
+      "구름 강아지가 깜짝 놀라 귀를 쫑긋했어요! 🐶"
+    ];
+
+    // ==========================================
+    // Web Audio API 귀여운 멜로디 생성기
+    // ==========================================
+    const AudioEngine = {
+      ctx: null,
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) this.ctx = new AudioContext();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      },
+      // 맑고 경쾌한 실로폰 차임벨
+      playCorrect() {
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [587.33, 739.99, 880.00, 1174.66]; // 레, 파#, 라, 높은 레
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+          gain.gain.setValueAtTime(0.18, now + idx * 0.07);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.28);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.07);
+          osc.stop(now + idx * 0.07 + 0.28);
+        });
+      },
+      // 통통 튀는 보잉~ 효과음 (무섭지 않은 사운드)
+      playWrong() {
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(260, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.3);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.35);
+      },
+      // 하트 콤보 팡파르
+      playComboFanfare() {
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const freqs = [659.25, 783.99, 987.77, 1318.51];
+        freqs.forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + i * 0.06);
+          gain.gain.setValueAtTime(0.18, now + i * 0.06);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.3);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + i * 0.06);
+          osc.stop(now + i * 0.06 + 0.3);
+        });
+      },
+      // 피버 타임 알림
+      playFeverSiren() {
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.linearRampToValueAtTime(783.99, now + 0.25);
+        osc.frequency.linearRampToValueAtTime(1046.50, now + 0.5);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.6);
+      }
+    };
+
+    // 영어 발음 재생 (TTS)
+    function speakWord(text) {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'en-US';
+        utter.rate = 0.85;
+        window.speechSynthesis.speak(utter);
+      }
+    }
+
+    // 배열 셔플
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    // ==========================================
+    // 게임 시작 및 1분 타이머 루프
+    // ==========================================
+    function startGame() {
+      AudioEngine.init();
+      correctCount = 0;
+      wrongCount = 0;
+      score = 0;
+      combo = 0;
+      maxCombo = 0;
+      timeLeft = 60; // 1분 (60초 변경)
+      isFeverTime = false;
+      wrongWordHistory = [];
+      availableWordsPool = shuffleArray(WORD_DATASET);
+
+      updateStatsUI();
+      updateMissionProgress();
+
+      // UI 상태 초기화
+      gameBody.classList.remove('fever-active');
+      feverBadge.classList.add('hidden');
+      startScreen.classList.add('hidden');
+      resultScreen.classList.add('hidden');
+      gamePlayArea.classList.remove('hidden');
+
+      isGameRunning = true;
+      nextQuestion();
+      startTimer();
+    }
+
+    function startTimer() {
+      clearInterval(timerInterval);
+      updateTimerDisplay();
+
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        updateTimerDisplay();
+
+        // 마지막 15초: 골든벨 피버 타임 발동!
+        if (timeLeft === 15 && !isFeverTime) {
+          triggerFeverTime();
+        }
+
+        if (timeLeft <= 0) {
+          endGame();
+        }
+      }, 1000);
+    }
+
+    function updateTimerDisplay() {
+      const min = Math.floor(timeLeft / 60);
+      const sec = timeLeft % 60;
+      timerDisplay.textContent = `${min < 10 ? '0' : ''}${min}:${sec < 10 ? '0' : ''}${sec}`;
+
+      if (timeLeft <= 15) {
+        timerDisplay.classList.add('text-pink-500', 'animate-pulse');
+      } else {
+        timerDisplay.classList.remove('text-pink-500', 'animate-pulse');
+      }
+    }
+
+    // 골든벨 피버 타임 (마지막 15초)
+    function triggerFeverTime() {
+      isFeverTime = true;
+      AudioEngine.playFeverSiren();
+      gameBody.classList.add('fever-active');
+      feverBadge.classList.remove('hidden');
+
+      // 파스텔 핑크/하늘색 컨페티 살짝 터뜨리기
+      confetti({
+        particleCount: 45,
+        spread: 80,
+        origin: { y: 0.2 },
+        colors: ['#BAE6FD', '#F472B6', '#FDE047', '#C084FC']
+      });
+    }
+
+    function updateStatsUI() {
+      correctCounter.textContent = correctCount;
+      wrongCounter.textContent = wrongCount;
+      scoreDisplay.textContent = `${score}점`;
+
+      if (combo >= 2) {
+        comboCounter.textContent = `${combo}연속 💖`;
+        comboBadge.classList.remove('hidden');
+      } else {
+        comboBadge.classList.add('hidden');
+      }
+    }
+
+    // 무지개 탐험 진행도 갱신
+    function updateMissionProgress() {
+      const targetGoal = 12; // 1분간 목표 12단어
+      const progressPercent = Math.min(100, Math.round((correctCount / targetGoal) * 100));
+      missionGauge.style.width = `${progressPercent}%`;
+      rocketMarker.style.left = `calc(${progressPercent}% - 12px)`;
+      progressText.textContent = `무지개 별 성까지 ${correctCount} / ${targetGoal} 도착`;
+    }
+
+    // 다음 문제 출제
+    function nextQuestion() {
+      if (!isGameRunning) return;
+
+      if (availableWordsPool.length === 0) {
+        availableWordsPool = shuffleArray(WORD_DATASET);
+      }
+
+      currentWord = availableWordsPool.pop();
+      sourceEnglish.textContent = currentWord.en;
+      sourceEmoji.textContent = currentWord.emoji;
+
+      // 발음 재생
+      setTimeout(() => {
+        if (isGameRunning) speakWord(currentWord.en);
+      }, 150);
+
+      // 오답 보기 3개 추출
+      const others = WORD_DATASET.filter(w => w.id !== currentWord.id);
+      const wrongChoices = shuffleArray(others).slice(0, 3);
+      currentOptions = shuffleArray([currentWord, ...wrongChoices]);
+
+      renderTargetOptions();
+    }
+
+    // 4개의 파스텔 구름 보기 카드 렌더링
+    function renderTargetOptions() {
+      targetOptionsGrid.innerHTML = '';
+
+      const pastelCloudThemes = [
+        { bg: 'from-sky-50 to-sky-100 border-sky-300 text-sky-700', badge: '☁️ 하늘 구름' },
+        { bg: 'from-pink-50 to-pink-100 border-pink-300 text-pink-700', badge: '🌸 딸기 솜사탕' },
+        { bg: 'from-amber-50 to-amber-100 border-amber-300 text-amber-700', badge: '⭐ 별빛 구름' },
+        { bg: 'from-purple-50 to-purple-100 border-purple-300 text-purple-700', badge: '💜 보라 구름' }
+      ];
+
+      currentOptions.forEach((opt, idx) => {
+        const optionBox = document.createElement('div');
+        optionBox.dataset.wordId = opt.id;
+        const theme = pastelCloudThemes[idx % 4];
+
+        optionBox.className = `drop-target bg-gradient-to-b ${theme.bg} rounded-3xl p-3.5 sm:p-5 border-3 transition-all duration-150 flex flex-col items-center justify-center min-h-[90px] sm:min-h-[110px] cursor-pointer shadow-sm backdrop-blur-sm select-none`;
+        
+        optionBox.innerHTML = `
+          <div class="text-xs font-bold text-slate-400 mb-0.5">${theme.badge}</div>
+          <div class="text-2xl sm:text-3xl font-black tracking-wide text-slate-800 drop-shadow-sm">${opt.ko}</div>
+          <div class="text-xs text-sky-500 font-bold hidden sm:block mt-0.5">여기로 쏙 넣기</div>
+        `;
+
+        optionBox.addEventListener('click', () => {
+          if (!isDragging && isGameRunning) {
+            checkAnswer(opt.id, optionBox);
+          }
+        });
+
+        targetOptionsGrid.appendChild(optionBox);
+      });
+    }
+
+    // ==========================================
+    // 터치 & 마우스 드래그 앤 드롭
+    // ==========================================
+    function setupDragAndDrop() {
+      // 마우스
+      sourceCard.addEventListener('mousedown', (e) => {
+        if (!isGameRunning || e.button !== 0) return;
+        initDrag(e.clientX, e.clientY);
+        e.preventDefault();
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        handleMove(e.clientX, e.clientY);
+      });
+      window.addEventListener('mouseup', () => {
+        if (isDragging) finishDrag();
+      });
+
+      // 터치
+      sourceCard.addEventListener('touchstart', (e) => {
+        if (!isGameRunning) return;
+        const t = e.touches[0];
+        initDrag(t.clientX, t.clientY);
+        e.preventDefault();
+      }, { passive: false });
+      window.addEventListener('touchmove', (e) => {
+        if (!isDragging) return;
+        const t = e.touches[0];
+        handleMove(t.clientX, t.clientY);
+        e.preventDefault();
+      }, { passive: false });
+      window.addEventListener('touchend', () => {
+        if (isDragging) finishDrag();
+      });
+    }
+
+    function initDrag(clientX, clientY) {
+      isDragging = true;
+      ghostElement = sourceCard.cloneNode(true);
+      ghostElement.classList.add('dragging-ghost');
+      ghostElement.style.width = `${sourceCard.offsetWidth}px`;
+      ghostElement.style.left = `${clientX}px`;
+      ghostElement.style.top = `${clientY}px`;
+      document.body.appendChild(ghostElement);
+      sourceCard.style.opacity = '0.35';
+    }
+
+    function handleMove(clientX, clientY) {
+      if (ghostElement) {
+        ghostElement.style.left = `${clientX}px`;
+        ghostElement.style.top = `${clientY}px`;
+      }
+
+      const dropTargets = document.querySelectorAll('.drop-target');
+      let found = null;
+      dropTargets.forEach(target => {
+        const rect = target.getBoundingClientRect();
+        if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+          found = target;
+        }
+      });
+
+      if (activeDropTarget !== found) {
+        if (activeDropTarget) activeDropTarget.classList.remove('drop-active');
+        activeDropTarget = found;
+        if (activeDropTarget) activeDropTarget.classList.add('drop-active');
+      }
+    }
+
+    function finishDrag() {
+      isDragging = false;
+      if (ghostElement && ghostElement.parentNode) {
+        ghostElement.parentNode.removeChild(ghostElement);
+      }
+      ghostElement = null;
+      sourceCard.style.opacity = '1';
+
+      if (activeDropTarget) {
+        const chosenId = parseInt(activeDropTarget.dataset.wordId);
+        const targetEl = activeDropTarget;
+        activeDropTarget.classList.remove('drop-active');
+        activeDropTarget = null;
+        checkAnswer(chosenId, targetEl);
+      }
+    }
+
+    // ==========================================
+    // 정답 / 오답 판정 및 귀여운 피드백
+    // ==========================================
+    function checkAnswer(chosenId, targetElement) {
+      if (!isGameRunning) return;
+
+      if (chosenId === currentWord.id) {
+        // [정답]
+        correctCount++;
+        combo++;
+        if (combo > maxCombo) maxCombo = combo;
+
+        // 점수 계산 (피버 타임 시 2배: +20점)
+        const earnedPoints = isFeverTime ? 20 : 10;
+        score += earnedPoints;
+
+        updateStatsUI();
+        updateMissionProgress();
+        AudioEngine.playCorrect();
+
+        // 콤보 3, 5, 7연속마다 팡파르 & 하트 폭죽
+        if (combo >= 3) {
+          triggerComboEffect(combo);
+        } else {
+          scoreGainBadge.textContent = isFeverTime ? `💖 피버 점수 +${earnedPoints}점!` : `+${earnedPoints}점 획득! 🌟`;
+          correctReactionOverlay.classList.remove('hidden');
+          setTimeout(() => correctReactionOverlay.classList.add('hidden'), 500);
+        }
+
+        targetElement.classList.add('bg-sky-200', 'scale-105');
+        setTimeout(() => {
+          nextQuestion();
+        }, 500);
+
+      } else {
+        // [오답]
+        wrongCount++;
+        combo = 0;
+        updateStatsUI();
+        AudioEngine.playWrong();
+
+        if (!wrongWordHistory.some(w => w.id === currentWord.id)) {
+          wrongWordHistory.push(currentWord);
+        }
+
+        // 귀여운 화면 통통 흔들림
+        gameBody.classList.add('shake-screen');
+        setTimeout(() => gameBody.classList.remove('shake-screen'), 400);
+
+        // 귀여운 오답 리액션 팝업
+        const randomQuote = FUNNY_WRONG_QUOTES[Math.floor(Math.random() * FUNNY_WRONG_QUOTES.length)];
+        wrongFunnyReaction.textContent = `"${randomQuote}"`;
+        wrongAnswerReveal.textContent = `정답 뜻: [ ${currentWord.ko} ]`;
+        wrongReactionOverlay.classList.remove('hidden');
+
+        targetElement.classList.add('bg-pink-200', 'scale-95');
+
+        setTimeout(() => {
+          wrongReactionOverlay.classList.add('hidden');
+          nextQuestion();
+        }, 800);
+      }
+    }
+
+    // 콤보 하트 컨페티 연출
+    function triggerComboEffect(comboNumber) {
+      AudioEngine.playComboFanfare();
+
+      comboPopupText.textContent = `${comboNumber}연속 정답! 솜사탕 콤보! 💖`;
+      comboPopup.classList.remove('hidden');
+
+      confetti({
+        particleCount: 50,
+        spread: 80,
+        origin: { y: 0.35 },
+        colors: ['#BAE6FD', '#F472B6', '#FCD34D', '#FFFFFF', '#DDD6FE']
+      });
+
+      setTimeout(() => {
+        comboPopup.classList.add('hidden');
+      }, 850);
+    }
+
+    // ==========================================
+    // 게임 종료 & 귀여운 동물/솜사탕 칭호 수여식
+    // ==========================================
+    function endGame() {
+      isGameRunning = false;
+      clearInterval(timerInterval);
+
+      gameBody.classList.remove('fever-active');
+      gamePlayArea.classList.add('hidden');
+      resultScreen.classList.remove('hidden');
+
+      document.getElementById('finalScore').textContent = `${score}점`;
+      document.getElementById('finalCorrect').textContent = `${correctCount}개`;
+      document.getElementById('finalWrong').textContent = `${wrongCount}개`;
+
+      // 사랑스러운 칭호 수여 로직
+      assignCuteRank(score);
+
+      renderWrongWordsList();
+
+      // 파스텔 축하 폭죽
+      confetti({
+        particleCount: 100,
+        spread: 90,
+        origin: { y: 0.5 },
+        colors: ['#BAE6FD', '#F472B6', '#FDE047', '#DDD6FE']
+      });
+    }
+
+    function assignCuteRank(finalScore) {
+      const iconEl = document.getElementById('animalRankIcon');
+      const titleEl = document.getElementById('animalRankTitle');
+      const descEl = document.getElementById('animalRankDesc');
+
+      if (finalScore >= 110) {
+        iconEl.textContent = '👑🕊️';
+        titleEl.textContent = '무지개 천사 마스터';
+        descEl.textContent = '구름 위 모든 단어를 완벽하게 맞힌 최고의 천사!';
+      } else if (finalScore >= 70) {
+        iconEl.textContent = '🐶✨';
+        titleEl.textContent = '퐁퐁 구름 강아지';
+        descEl.textContent = '시나모롤처럼 귀를 펄럭이며 멋지게 날아왔어요!';
+      } else if (finalScore >= 40) {
+        iconEl.textContent = '🐰🌸';
+        titleEl.textContent = '달콤 아기토끼 솜사탕';
+        descEl.textContent = '깡충깡충 신나게 단어를 쏙쏙 골라냈어요!';
+      } else {
+        iconEl.textContent = '🐥💛';
+        titleEl.textContent = '삐약 아기병아리';
+        descEl.textContent = '첫 무지개 비행 성공! 다음엔 더 높이 날 수 있어요!';
+      }
+    }
+
+    // 틀린 단어 목록
+    function renderWrongWordsList() {
+      const listContainer = document.getElementById('wrongWordsListContainer');
+      const badge = document.getElementById('wrongCountBadge');
+      const reviewBtn = document.getElementById('reviewModeBtn');
+
+      badge.textContent = `${wrongWordHistory.length}개`;
+      listContainer.innerHTML = '';
+
+      if (wrongWordHistory.length === 0) {
+        listContainer.innerHTML = `
+          <div class="text-center py-5 text-sky-500 font-black text-sm sm:text-base">
+            🎉 틀린 문제가 하나도 없어요! 최고로 멋진 비행 완료!
+          </div>
+        `;
+        reviewBtn.disabled = true;
+        reviewBtn.classList.add('opacity-40', 'cursor-not-allowed');
+      } else {
+        reviewBtn.disabled = false;
+        reviewBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+
+        wrongWordHistory.forEach((w) => {
+          const item = document.createElement('div');
+          item.className = 'flex items-center justify-between bg-sky-50/90 px-3 py-1.5 rounded-xl border border-pink-200 shadow-sm';
+          item.innerHTML = `
+            <div class="flex items-center gap-2">
+              <span class="text-xl">${w.emoji}</span>
+              <div>
+                <span class="font-black text-sky-600 text-base uppercase">${w.en}</span>
+                <span class="text-xs text-slate-400 ml-1">(${w.hint})</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="font-black text-pink-500 text-sm">${w.ko}</span>
+              <button onclick="speakWord('${w.en}')" class="p-1 text-slate-400 hover:text-sky-500 rounded-lg">
+                <i class="fa-solid fa-volume-high"></i>
+              </button>
+            </div>
+          `;
+          listContainer.appendChild(item);
+        });
+      }
+    }
+
+    // ==========================================
+    // 복습 플래시카드 모달
+    // ==========================================
+    function openReviewModal() {
+      if (wrongWordHistory.length === 0) return;
+      reviewCardIndex = 0;
+      updateReviewCardUI();
+      document.getElementById('reviewModal').classList.remove('hidden');
+    }
+
+    function closeReviewModal() {
+      document.getElementById('reviewModal').classList.add('hidden');
+    }
+
+    function updateReviewCardUI() {
+      const card = wrongWordHistory[reviewCardIndex];
+      document.getElementById('cardCounter').textContent = `${reviewCardIndex + 1} / ${wrongWordHistory.length}`;
+      document.getElementById('reviewCardEmoji').textContent = card.emoji;
+      document.getElementById('reviewCardEn').textContent = card.en;
+      document.getElementById('reviewCardKo').textContent = card.ko;
+      document.getElementById('reviewCardHint').textContent = card.hint;
+    }
+
+    function nextReviewCard() {
+      if (reviewCardIndex < wrongWordHistory.length - 1) {
+        reviewCardIndex++;
+        updateReviewCardUI();
+      }
+    }
+
+    function prevReviewCard() {
+      if (reviewCardIndex > 0) {
+        reviewCardIndex--;
+        updateReviewCardUI();
+      }
+    }
+
+    function speakCurrentReviewWord() {
+      const card = wrongWordHistory[reviewCardIndex];
+      if (card) speakWord(card.en);
+    }
+
+    // ==========================================
+    // 전면 카메라 토글
+    // ==========================================
+    async function toggleWebcam() {
+      const videoEl = document.getElementById('webcamVideo');
+      const camIcon = document.getElementById('camIcon');
+      const camText = document.getElementById('camText');
+
+      if (!isWebcamOn) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+          videoEl.srcObject = stream;
+          webcamStream = stream;
+          videoEl.classList.remove('hidden');
+          isWebcamOn = true;
+          camIcon.className = 'fa-solid fa-video text-pink-500';
+          camText.textContent = '카메라 끄기';
+        } catch (err) {
+          console.warn('카메라 권한 거부 또는 미연결:', err);
+          showToast('카메라를 켤 수 없어요. 터치와 마우스로 재미있게 플레이할 수 있어요!');
+        }
+      } else {
+        if (webcamStream) {
+          webcamStream.getTracks().forEach(track => track.stop());
+        }
+        videoEl.srcObject = null;
+        videoEl.classList.add('hidden');
+        isWebcamOn = false;
+        camIcon.className = 'fa-solid fa-video-slash';
+        camText.textContent = '카메라';
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.createElement('div');
+      toast.className = 'fixed top-5 left-1/2 -translate-x-1/2 bg-white text-slate-700 px-5 py-2.5 rounded-2xl shadow-xl z-50 text-sm font-black animate-pop border-2 border-sky-300';
+      toast.textContent = msg;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 3500);
+    }
+
+    // 초기화
+    window.onload = function () {
+      setupDragAndDrop();
+    };
+  </script>
+</body>
+</html>
